@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
 """Arma las páginas de Plen (header y footer compartidos). Uso: python3 build.py"""
-import hashlib, re
+import hashlib, json, re
 from pathlib import Path
 
 RAIZ = Path(__file__).parent
+# Dirección pública de la web (GitHub Pages, sin dominio propio todavía). Si llega dominio, cambiar solo esta línea.
+BASE = 'https://lauramesaz.github.io/plen-web/'
+INSTAGRAM = 'https://www.instagram.com/plen.wellness/'
+HOY = '2026-11-30'  # fecha real del último cambio de contenido (sitemap y dateModified)
+SITEMAP = []  # (archivo, lastmod) de las páginas indexables; lo llena pagina()
 FLECHA = '<svg class="flecha" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 12h15M13 6l6 6-6 6"/></svg>'
 MAS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 5v14M5 12h14"/></svg>'
 # Render del frasco real (vidrio ámbar + etiqueta de PLEN MAGNESIUM CURVAS 2.ai). PENDIENTE: foto real de estudio.
@@ -22,7 +27,33 @@ def versionar(texto):
         return m.group(0) + '?v=' + hashlib.md5(ruta.read_bytes()).hexdigest()[:8] if ruta.exists() else m.group(0)
     return re.sub(r'(?:assets|marca)/[\w./-]+\.(?:jpg|png|webp|css|js)(?![?\w])', huella, texto)
 
-def pagina(archivo, titulo, descripcion, cuerpo, pagina_id='', actual=''):
+def url_de(archivo):
+    return BASE if archivo == 'index.html' else BASE + archivo
+
+
+# Ficha de la marca para Google y las IA (la misma en todas las páginas)
+ORGANIZACION = {
+    '@type': 'Organization', '@id': BASE + '#organizacion', 'name': 'Plen Wellness', 'alternateName': 'Plen',
+    'url': BASE, 'logo': BASE + 'marca/logo-plen.png',
+    'description': 'Marca colombiana de bienestar. Su primer producto es Magnesio + Zinc: un alimento de gelatina con centro líquido con bisglicinato de magnesio y bisglicinato de zinc (registro sanitario NSA-4231-2026).',
+    'slogan': 'Bienestar, sin ruido.', 'areaServed': {'@type': 'Country', 'name': 'Colombia'},
+    'sameAs': [INSTAGRAM],
+}
+SITIO = {'@type': 'WebSite', '@id': BASE + '#sitio', 'name': 'Plen Wellness', 'url': BASE, 'inLanguage': 'es-CO', 'publisher': {'@id': BASE + '#organizacion'}}
+
+
+def migas_ld(*pasos):
+    return {'@type': 'BreadcrumbList', 'itemListElement': [
+        {'@type': 'ListItem', 'position': i + 1, 'name': n, 'item': url_de(a)} for i, (n, a) in enumerate(pasos)]}
+
+
+def pagina(archivo, titulo, descripcion, cuerpo, pagina_id='', actual='', esquema=(), indexar=True, lastmod=HOY):
+    canonica = url_de(archivo)
+    grafo = [ORGANIZACION, SITIO, *esquema]
+    ld = json.dumps({'@context': 'https://schema.org', '@graph': grafo}, ensure_ascii=False, indent=1)
+    robots = '' if indexar else '\n<meta name="robots" content="noindex, follow">'
+    if indexar:
+        SITEMAP.append((archivo, lastmod))
     def nav(href, txt):
         cur = ' aria-current="page"' if href == actual else ''
         return f'<a href="{href}"{cur}>{txt}</a>'
@@ -32,7 +63,16 @@ def pagina(archivo, titulo, descripcion, cuerpo, pagina_id='', actual=''):
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{titulo}</title>
-<meta name="description" content="{descripcion}">
+<meta name="description" content="{descripcion}">{robots}
+<link rel="canonical" href="{canonica}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Plen Wellness">
+<meta property="og:locale" content="es_CO">
+<meta property="og:title" content="{titulo}">
+<meta property="og:description" content="{descripcion}">
+<meta property="og:url" content="{canonica}">
+<meta property="og:image" content="{BASE}assets/img/frasco.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#FAFAFA">
 <link rel="icon" type="image/png" sizes="64x64" href="marca/favicon-64.png">
 <link rel="icon" type="image/png" sizes="32x32" href="marca/favicon-32.png">
@@ -41,6 +81,9 @@ def pagina(archivo, titulo, descripcion, cuerpo, pagina_id='', actual=''):
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/plen.css">
 <script src="assets/plen.js" defer></script>
+<script type="application/ld+json">
+{ld}
+</script>
 </head>
 <body data-pagina="{pagina_id}">
 <div class="aurora" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
@@ -72,8 +115,8 @@ def pagina(archivo, titulo, descripcion, cuerpo, pagina_id='', actual=''):
   <div class="footer__grid">
     <div><img class="footer__logo" src="marca/logo-plen-claro.png" alt="Plen Wellness"><p style="opacity:.6;max-width:280px;font-size:14px">Bienestar esencial, formulado con intención. Hecho en Colombia.</p></div>
     <div><h4>Tienda</h4><a href="magnesio.html">Magnesio</a><a href="tienda.html">Todos los productos</a><a href="tienda.html#pronto">Próximamente</a></div>
-    <div><h4>Ayuda</h4><a href="#">Envíos y entregas</a><a href="#">Cambios y devoluciones</a><a href="#">Preguntas frecuentes</a><a href="#">Contacto</a></div>
-    <div><h4>Plen</h4><a href="index.html#filosofia">Nosotros</a><a href="#">Instagram</a><a href="#">TikTok</a><a href="#">Términos y condiciones</a></div>
+    <div><h4>Ayuda</h4><a href="#">Envíos y entregas</a><a href="#">Cambios y devoluciones</a><a href="preguntas-frecuentes.html">Preguntas frecuentes</a><a href="#">Contacto</a></div>
+    <div><h4>Plen</h4><a href="que-es-plen.html">¿Qué es Plen?</a><a href="guia-magnesio-zinc.html">Guía: magnesio y zinc</a><a href="{INSTAGRAM}" rel="noopener" target="_blank">Instagram</a><a href="#">TikTok</a><a href="#">Términos y condiciones</a></div>
   </div>
   <div class="footer__base"><span>© 2026 Plen Wellness · Magnesio + Zinc: registro sanitario NSA-4231-2026</span>
     <div class="pagos"><span>Visa</span><span>Mastercard</span><span>PSE</span><span>Nequi</span></div></div>
@@ -201,9 +244,16 @@ tienda = f'''
   <div class="productos">{tarjeta_magnesio()}</div>
   <div class="sec__cab" id="pronto" style="margin-top:clamp(70px,9vw,120px)"><h2 class="display rev">Muy <em>pronto</em></h2></div>
   <div class="productos">{''.join(tarjeta_pronto(n, d, f'd{i % 4}') for i, (n, d) in enumerate(PRONTO))}</div>
+  <div class="sec__cab" id="aprende" style="margin-top:clamp(70px,9vw,120px)"><h2 class="display rev">Antes de <em>elegir</em></h2><p class="suave rev" style="max-width:340px">Lo que necesitas saber, con fuentes abiertas.</p></div>
+  <div class="pasos">
+    <div class="paso rev"><h3>¿Qué es Plen?</h3><p>Quiénes somos, qué vendemos y qué significa nuestro registro sanitario.</p><p style="margin-top:14px"><a class="aviso-link" href="que-es-plen.html">Conocer Plen</a></p></div>
+    <div class="paso rev d1"><h3>Guía: magnesio y zinc</h3><p>Qué es el bisglicinato, cuánto necesita un adulto y qué dicen los estudios.</p><p style="margin-top:14px"><a class="aviso-link" href="guia-magnesio-zinc.html">Leer la guía</a></p></div>
+    <div class="paso rev d2"><h3>Preguntas frecuentes</h3><p>Cómo se toma, qué es un alimento con registro NSA y por qué gelatina con centro líquido.</p><p style="margin-top:14px"><a class="aviso-link" href="preguntas-frecuentes.html">Ver preguntas</a></p></div>
+  </div>
 </div></section>
 '''
-pagina('tienda.html', 'Tienda · Plen Wellness', 'Todos los productos Plen Wellness.', tienda, 'tienda', 'tienda.html')
+pagina('tienda.html', 'Tienda · Plen Wellness', 'Todos los productos Plen Wellness.', tienda, 'tienda', 'tienda.html',
+       esquema=[migas_ld(('Inicio', 'index.html'), ('Tienda', 'tienda.html'))])
 
 # ------------------------------------------------------------------ PRODUCTO
 CHIPS = [('musculo', 'Músculo y nervios'), ('absorcion', 'Bisglicinato'), ('dia', 'Una al día'), ('registro', 'NSA-4231-2026')]
@@ -263,6 +313,7 @@ producto = f'''
     <details class="rev"><summary>¿Cómo funciona la suscripción? <span class="mas"></span></summary><p class="resp">Cada frasco rinde 100 días. Te llega uno nuevo antes de que se acabe el tuyo, con 15% de descuento. Puedes pausar, cambiar la fecha o cancelar cuando quieras, sin costo.</p></details>
     <details class="rev"><summary>¿Cuánto se demora el envío? <span class="mas"></span></summary><p class="resp">De 2 a 5 días hábiles a cualquier ciudad de Colombia. Envío gratis en compras desde $150.000.</p></details>
   </div>
+  <p style="text-align:center;margin-top:36px"><a class="aviso-link" href="preguntas-frecuentes.html">Todas las preguntas</a> &nbsp;·&nbsp; <a class="aviso-link" href="guia-magnesio-zinc.html">Guía: magnesio y zinc</a></p>
 </div></section>
 
 <section class="sec" style="padding-top:0"><div class="env">
@@ -272,7 +323,20 @@ producto = f'''
 
 <div class="barra-fija glass"><span>Magnesio + Zinc · <span data-precio-btn>$75.650</span></span><button class="btn" data-comprar>Agregar</button></div>
 '''
-pagina('magnesio.html', 'Magnesio + Zinc bisglicinato · Plen Wellness', 'Magnesio + Zinc bisglicinato Plen Wellness: 100 unidades de gelatina con centro líquido, una al día. Compra en línea con envío a toda Colombia.', producto, 'producto', 'magnesio.html')
+PRODUCTO_LD = {
+    '@type': 'Product', '@id': BASE + 'magnesio.html#producto', 'name': 'Magnesio + Zinc Plen Wellness',
+    'url': BASE + 'magnesio.html', 'image': [BASE + 'assets/img/frasco.jpg', BASE + 'assets/img/frasco-luz.jpg'],
+    'description': 'Alimento de gelatina con centro líquido con bisglicinato de zinc y bisglicinato de magnesio. El magnesio contribuye al funcionamiento normal de los músculos y del sistema nervioso y a disminuir el cansancio y la fatiga; el zinc contribuye al funcionamiento normal del sistema inmunitario, como parte de una alimentación variada y equilibrada.',
+    'category': 'Alimento de gelatina con centro líquido',
+    'brand': {'@type': 'Brand', 'name': 'Plen Wellness'},
+    'identifier': {'@type': 'PropertyValue', 'propertyID': 'Notificación sanitaria INVIMA (NSA)', 'value': 'NSA-4231-2026'},
+    'manufacturer': {'@type': 'Organization', 'name': 'PRAME S.A.S.'},
+    'countryOfOrigin': {'@type': 'Country', 'name': 'Colombia'},
+    'additionalProperty': [{'@type': 'PropertyValue', 'name': 'Ingredientes', 'value': 'Gelatina con centro líquido, agua purificada, humectante glicerina, color (E 150a), bisglicinato de zinc, bisglicinato de magnesio.'}],
+    'subjectOf': {'@id': BASE + 'guia-magnesio-zinc.html#articulo'},
+}
+pagina('magnesio.html', 'Magnesio + Zinc bisglicinato · Plen Wellness', 'Magnesio + Zinc bisglicinato Plen Wellness: 100 unidades de gelatina con centro líquido, una al día. Compra en línea con envío a toda Colombia.', producto, 'producto', 'magnesio.html',
+       esquema=[PRODUCTO_LD, migas_ld(('Inicio', 'index.html'), ('Tienda', 'tienda.html'), ('Magnesio + Zinc', 'magnesio.html'))])
 
 # ------------------------------------------------------------------ PEDIDO
 pedido = '''
@@ -301,4 +365,222 @@ pedido = '''
   <aside class="resumen glass"><h2>Tu pedido</h2><div data-resumen></div></aside>
 </section></div>
 '''
-pagina('pedido.html', 'Finalizar compra · Plen Wellness', 'Finaliza tu pedido Plen Wellness.', pedido, 'pedido')
+pagina('pedido.html', 'Finalizar compra · Plen Wellness', 'Finaliza tu pedido Plen Wellness.', pedido, 'pedido', indexar=False)
+
+
+# ================================================================== PÁGINAS DE CONOCIMIENTO (30-nov-2026)
+# Reglas: Plen es un ALIMENTO (nunca la palabra de la presentación blanda ni la de los productos dietarios),
+# beneficios solo "contribuye a…", sin precio ni cantidad de unidades (la etiqueta nueva está en revisión con el laboratorio).
+def L(href, txt):
+    ext = ' rel="noopener" target="_blank"' if href.startswith('http') else ''
+    return f'<a href="{href}" style="border-bottom:1px solid"{ext}>{txt}</a>'
+
+def P(txt):
+    return f'<p style="margin-bottom:16px;color:#3A3A38">{txt}</p>'
+
+def H2(txt, ancla=''):
+    a = f' id="{ancla}"' if ancla else ''
+    return f'<h2 class="display"{a} style="font-size:clamp(30px,3.6vw,46px);margin:clamp(48px,6vw,72px) 0 18px">{txt}</h2>'
+
+def LISTA(items, check=False):
+    if check:
+        return '<ul class="lista-check" style="margin:6px 0 18px">' + ''.join(f'<li>{i}</li>' for i in items) + '</ul>'
+    return '<ul style="padding-left:20px;margin:0 0 18px;color:#3A3A38">' + ''.join(f'<li style="margin-bottom:8px">{i}</li>' for i in items) + '</ul>'
+
+def TABLA(filas, cab=None):
+    t = '<table class="tabla-nut" style="margin:8px 0 10px">'
+    if cab:
+        t += '<tr>' + ''.join(f'<td><b>{c}</b></td>' for c in cab) + '</tr>'
+    t += ''.join('<tr>' + ''.join(f'<td>{c}</td>' for c in f) + '</tr>' for f in filas)
+    return t + '</table>'
+
+def ENCORTO(txt):
+    return f'<div class="paso" style="margin:28px 0 8px"><h3>En corto</h3><p style="font-size:16.5px;color:#3A3A38">{txt}</p></div>'
+
+def cabeza(eyebrow, titulo, migas):
+    m = ' / '.join(f'<a href="{a}">{n}</a>' if a else n for n, a in migas)
+    return f'''<div class="env"><nav class="migas">{m}</nav></div>
+<section class="sec" style="padding-top:clamp(20px,4vw,48px)"><div class="env"><div class="faq">
+  <p class="eyebrow">{eyebrow}</p>
+  <h1 class="display" style="font-size:clamp(44px,6.4vw,92px);margin:18px 0 8px">{titulo}</h1>
+  <p class="suave" style="font-size:13px;letter-spacing:.08em">Actualizado el 30 de noviembre de 2026</p>'''
+
+PIE_ART = '</div></div></section>'
+
+# Fuentes abiertas, revisadas el 30-nov-2026
+F = {
+    'lpi_mg': ('Linus Pauling Institute (Oregon State University). Magnesio. Centro de Información de Micronutrientes', 'https://lpi.oregonstate.edu/es/mic/minerales/magnesio'),
+    'lpi_zn': ('Linus Pauling Institute (Oregon State University). Zinc. Centro de Información de Micronutrientes', 'https://lpi.oregonstate.edu/es/mic/minerales/zinc'),
+    'efsa_mg': ('EFSA, Panel NDA (2015). Scientific Opinion on Dietary Reference Values for magnesium. EFSA Journal 13(7):4186', 'https://doi.org/10.2903/j.efsa.2015.4186'),
+    'efsa_zn': ('EFSA, Panel NDA (2014). Scientific Opinion on Dietary Reference Values for zinc. EFSA Journal 12(10):3844', 'https://doi.org/10.2903/j.efsa.2014.3844'),
+    'ue432': ('Reglamento (UE) n.º 432/2012 de la Comisión: lista de declaraciones de propiedades saludables autorizadas (anexo)', 'https://www.legislation.gov.uk/eur/2012/432/annex/adopted'),
+    'schuette': ('Schuette SA, Lashner BA, Janghorbani M (1994). Bioavailability of magnesium diglycinate vs magnesium oxide in patients with ileal resection. JPEN 18(5):430-435', 'https://doi.org/10.1177/0148607194018005430'),
+    'gandia': ('Gandia P y col. (2007). A bioavailability study comparing two oral formulations containing zinc (Zn bis-glycinate vs. Zn gluconate). Int J Vitam Nutr Res 77(4):243-248', 'https://doi.org/10.1024/0300-9831.77.4.243'),
+    'mah': ('Mah J, Pitre T (2021). Revisión sistemática y metaanálisis: magnesio oral e insomnio en adultos mayores. BMC Complementary Medicine and Therapies 21:125', 'https://doi.org/10.1186/s12906-021-03297-z'),
+    'res2674': ('Ministerio de Salud y Protección Social. Resolución 2674 de 2013, arts. 3, 37 y 41 (normograma del INVIMA)', 'https://normograma.invima.gov.co/compilacion/docs/resolucion_minsaludps_2674_2013.htm'),
+    'invima304': ('INVIMA. Alerta sanitaria n.º 304-2025: producto fraudulento vendido como "Bisglicinato de magnesio"', 'https://www.invima.gov.co/alertas-sanitarias/bisglicinato-de-magnesio-yo-manesium-bisglycinate'),
+}
+def C(clave, n):
+    return f'<sup><a href="#fuente-{clave}" style="border-bottom:1px solid">[{n}]</a></sup>'
+
+def FUENTES(claves):
+    lis = ''.join(f'<li id="fuente-{k}" style="margin-bottom:10px">{F[k][0]}. {L(F[k][1], F[k][1].replace("https://", ""))}</li>' for k in claves)
+    return H2('Fuentes', 'fuentes') + P('Todas las fuentes son abiertas y se revisaron el 30 de noviembre de 2026.') + f'<ol style="padding-left:20px;color:#3A3A38;font-size:14px;overflow-wrap:anywhere">{lis}</ol>'
+
+BENEFICIOS = ['El magnesio contribuye al funcionamiento normal de los músculos.',
+              'El magnesio contribuye al funcionamiento normal del sistema nervioso.',
+              'El magnesio contribuye a disminuir el cansancio y la fatiga.',
+              'El zinc contribuye al funcionamiento normal del sistema inmunitario.']
+NUESTRO_PRODUCTO = (f'Plen Magnesio + Zinc es un alimento de gelatina con centro líquido con bisglicinato de zinc y bisglicinato de magnesio, '
+                    f'registro sanitario NSA-4231-2026, elaborado por PRAME S.A.S. para OSANA NUTRACEUTICA (Sabaneta, Colombia).')
+
+# ------------------------------------------------------------------ ¿QUÉ ES PLEN?
+ORDEN_GUIA = ['lpi_mg', 'lpi_zn', 'efsa_mg', 'efsa_zn', 'ue432', 'schuette', 'gandia', 'mah', 'res2674', 'invima304']
+N = {k: i + 1 for i, k in enumerate(ORDEN_GUIA)}
+
+que_es = cabeza('Plen Wellness', '¿Qué es <em>Plen?</em>', [('Inicio', 'index.html'), ('¿Qué es Plen?', '')]) + ENCORTO(
+    'Plen Wellness es una marca colombiana de bienestar. Su primer producto es <b>Magnesio + Zinc</b>: un alimento de gelatina con centro líquido '
+    'con bisglicinato de magnesio y bisglicinato de zinc, con registro sanitario NSA-4231-2026 del INVIMA, elaborado por PRAME S.A.S. para OSANA NUTRACEUTICA '
+    'en Sabaneta. Se pide en línea, con envío a toda Colombia.') + H2('La ficha de Plen') + TABLA([
+    ('Nombre', 'Plen Wellness (también "Plen")'),
+    ('Qué es', 'Marca colombiana de bienestar'),
+    ('Primer producto', L('magnesio.html', 'Magnesio + Zinc')),
+    ('Presentación', 'Alimento de gelatina con centro líquido, en frasco de vidrio ámbar'),
+    ('Ingredientes', 'Gelatina con centro líquido, agua purificada, humectante glicerina, color (E 150a), bisglicinato de zinc, bisglicinato de magnesio'),
+    ('Registro sanitario', 'NSA-4231-2026 (notificación sanitaria de alimentos del INVIMA)'),
+    ('Quién lo elabora', 'PRAME S.A.S. para OSANA NUTRACEUTICA, Sabaneta (Colombia)'),
+    ('Dónde se pide', L('tienda.html', 'Tienda en línea de Plen') + ', con envío a toda Colombia'),
+    ('Instagram', L(INSTAGRAM, '@plen.wellness')),
+]) + H2('Qué significa "NSA" en la etiqueta') + P(
+    f'En Colombia, todo alimento que se vende directamente al consumidor necesita una autorización del INVIMA según su riesgo en salud pública: '
+    f'<b>notificación sanitaria (NSA)</b>, <b>permiso sanitario (PSA)</b> o <b>registro sanitario (RSA)</b>{C("res2674", 1)}. '
+    f'La NSA es el número que autoriza fabricar y vender un alimento de menor riesgo y tiene una vigencia de diez años{C("res2674", 1)}. '
+    f'Por eso Plen se presenta como lo que es: un alimento, y debe comercializarse como tal.') + H2('Lo que Plen promete, y lo que no') + P(
+    'Plen nace de una idea sencilla: tu bienestar no necesita más ruido, necesita lo esencial bien hecho. Pocos ingredientes y las mejores formas. '
+    'Los beneficios que comunicamos son solo estos, como parte de una alimentación variada y equilibrada y un estilo de vida saludable:') + LISTA(BENEFICIOS, check=True) + P(
+    'Plen no es un medicamento, no trata ni cura enfermedades y no hace promesas milagrosas. Si estás en embarazo, lactancia o tomas medicamentos, consulta a tu médico.') + H2(
+    'No confundir') + P('Plen Wellness no tiene relación con otras marcas, apps o productos de nombre parecido. Nuestra única tienda es esta web y nuestro Instagram es '
+    + L(INSTAGRAM, '@plen.wellness') + '.') + H2('Sigue leyendo') + LISTA([
+    L('guia-magnesio-zinc.html', 'Guía: magnesio y zinc en bisglicinato, qué es y qué dice la ciencia'),
+    L('preguntas-frecuentes.html', 'Preguntas frecuentes sobre Plen'),
+    L('magnesio.html', 'Plen Magnesio + Zinc')]) + FUENTES(['res2674']) + PIE_ART
+
+pagina('que-es-plen.html', '¿Qué es Plen? · Plen Wellness', 'Plen Wellness es una marca colombiana de bienestar. Su primer producto es Magnesio + Zinc, un alimento de gelatina con centro líquido con registro sanitario NSA-4231-2026.',
+       que_es, 'que-es', esquema=[
+           {'@type': 'AboutPage', '@id': BASE + 'que-es-plen.html#pagina', 'url': BASE + 'que-es-plen.html', 'name': '¿Qué es Plen?', 'inLanguage': 'es-CO',
+            'about': {'@id': BASE + '#organizacion'}, 'mainEntity': {'@id': BASE + '#organizacion'}, 'dateModified': HOY,
+            'isPartOf': {'@id': BASE + '#sitio'}},
+           migas_ld(('Inicio', 'index.html'), ('¿Qué es Plen?', 'que-es-plen.html'))])
+
+# ------------------------------------------------------------------ GUÍA MAGNESIO Y ZINC
+guia = cabeza('Guía · Con fuentes abiertas', 'Magnesio y zinc <em>en bisglicinato</em>', [('Inicio', 'index.html'), ('Guía: magnesio y zinc', '')]) + P(
+    '<b>Qué es, para qué y qué dice la ciencia.</b> Esta guía habla de los nutrientes, no de un producto: lo que se sabe del magnesio, del zinc y de la forma bisglicinato, '
+    'con el enlace a cada fuente para que lo compruebes.') + ENCORTO(
+    f'El bisglicinato es un mineral unido a glicina, un aminoácido. El cuerpo usa el magnesio en más de 300 reacciones{C("lpi_mg", N["lpi_mg"])} y el zinc en muchas enzimas{C("gandia", N["gandia"])}. '
+    f'Un adulto necesita de 310 a 420 mg de magnesio y de 8 a 11 mg de zinc al día según la referencia de EE. UU.{C("lpi_mg", N["lpi_mg"])}{C("lpi_zn", N["lpi_zn"])} '
+    f'Dos estudios pequeños encontraron que la forma bisglicinato se absorbió igual o mejor que otras formas{C("schuette", N["schuette"])}{C("gandia", N["gandia"])}; '
+    f'para el sueño, la evidencia todavía es de baja calidad{C("mah", N["mah"])}.') + H2('¿Qué es el bisglicinato?') + P(
+    f'Es la forma en que el mineral viene unido a glicina, el aminoácido más pequeño. "Bis" quiere decir dos: dos moléculas de glicina por cada átomo de magnesio o de zinc. '
+    f'A esta unión también se le llama quelato (por eso a veces lo verás como "magnesio quelado" o "diglicinato"){C("schuette", N["schuette"])}. '
+    f'Es una de las formas en que se ofrecen hoy estos minerales, junto con el óxido, el citrato o el gluconato.') + H2('¿Para qué usa el cuerpo el magnesio y el zinc?') + P(
+    f'El magnesio participa en más de 300 reacciones metabólicas esenciales y es cofactor de cientos de enzimas{C("lpi_mg", N["lpi_mg"])}. '
+    f'El zinc es un mineral traza esencial que participa en el funcionamiento de muchas enzimas{C("gandia", N["gandia"])}.') + P(
+    f'¿Qué se puede afirmar sin exagerar? La Unión Europea revisó la evidencia con la EFSA y publicó una lista cerrada de frases permitidas: '
+    f'<b>10 para el magnesio y 18 para el zinc</b>{C("ue432", N["ue432"])}. Solo se pueden usar en alimentos que sean "fuente" del mineral según las reglas europeas. '
+    f'Estas son las cuatro que usa Plen, todas de esa lista:') + LISTA(BENEFICIOS, check=True) + H2('¿Cuánto necesita un adulto al día?') + P(
+    'Hay dos referencias muy usadas. La de EE. UU. (ingesta diaria recomendada, que recoge el Linus Pauling Institute) y la europea (EFSA). No coinciden del todo, y es normal: '
+    'usan métodos distintos.') + TABLA([
+    ('Magnesio, hombres', '400 mg (19-30 años) · 420 mg (31+)', '350 mg'),
+    ('Magnesio, mujeres', '310 mg (19-30 años) · 320 mg (31+)', '300 mg'),
+    ('Zinc, hombres', '11 mg', '9,4 a 16,3 mg*'),
+    ('Zinc, mujeres', '8 mg', '7,5 a 12,7 mg*'),
+], cab=('Adultos', 'Referencia EE. UU.', 'Referencia EFSA')) + P(
+    f'<span style="font-size:13px" class="suave">*La EFSA da un rango porque los fitatos (presentes en granos y leguminosas) reducen la absorción del zinc: a más fitatos en la dieta, más zinc se necesita. '
+    f'Fuentes: {C("lpi_mg", N["lpi_mg"])}{C("lpi_zn", N["lpi_zn"])}{C("efsa_mg", N["efsa_mg"])}{C("efsa_zn", N["efsa_zn"])}. En embarazo y lactancia los valores cambian.</span>') + P(
+    f'<b>Topes que no conviene pasar.</b> Para el magnesio que se toma aparte de la comida, el nivel máximo tolerable en adultos es de 350 mg al día{C("lpi_mg", N["lpi_mg"])}. '
+    f'Para el zinc, el tope es de 40 mg al día sumando comida y todo lo demás{C("lpi_zn", N["lpi_zn"])}. El exceso de zinc por tiempo prolongado es la principal causa de falta de cobre{C("lpi_zn", N["lpi_zn"])}.') + H2(
+    '¿Dónde están en la comida?') + P('Los alimentos con más magnesio y zinc por porción, según las tablas del Linus Pauling Institute (1 onza son unos 28 g):') + TABLA([
+    ('Nueces de Brasil', '1 onza (6 unidades)', '107 mg'),
+    ('Salvado de avena, seco', '½ taza', '96 mg'),
+    ('Arroz integral, cocido', '1 taza', '86 mg'),
+    ('Marañones', '1 onza (16 unidades)', '83 mg'),
+    ('Caballa (verdel), cocida', '3 onzas', '82 mg'),
+    ('Espinaca congelada, cocida', '½ taza', '78 mg'),
+    ('Almendras', '1 onza (23 unidades)', '77 mg'),
+    ('Acelga, cocida', '½ taza', '75 mg'),
+], cab=('Magnesio', 'Porción', 'Contenido')) + TABLA([
+    ('Ostras, cocidas', '6 medianas', '27 a 50 mg'),
+    ('Res, asado de paleta, cocido', '3 onzas', '8,7 mg'),
+    ('Res molida 90 % magra, cocida', '3 onzas', '5,4 mg'),
+    ('Cangrejo, cocido', '3 onzas', '4,7 mg'),
+    ('Cereal de avena fortificado', '1 taza', '3,8 mg'),
+    ('Pavo, carne oscura, cocido', '3 onzas', '3,0 mg'),
+    ('Cerdo, lomo, cocido', '3 onzas', '2,7 mg'),
+    ('Soya tostada', '½ taza', '2,2 mg'),
+], cab=('Zinc', 'Porción', 'Contenido')) + P(f'<span style="font-size:13px" class="suave">Fuentes: {C("lpi_mg", N["lpi_mg"])}{C("lpi_zn", N["lpi_zn"])}.</span>') + H2(
+    '¿El bisglicinato se absorbe mejor?') + P('Hay pocos estudios en personas y son pequeños. Estos son dos de los más citados, con lo que encontraron de verdad:') + LISTA([
+    f'<b>Magnesio (1994).</b> Doce pacientes con una parte del intestino operada recibieron una dosis única de magnesio marcado, en forma de diglicinato o de óxido. '
+    f'En el grupo completo la absorción fue casi igual (23,5 % frente a 22,8 %). En los cuatro que peor absorbían, el diglicinato se absorbió el doble (23,5 % frente a 11,8 %) y todos lo toleraron mejor{C("schuette", N["schuette"])}.',
+    f'<b>Zinc (2007).</b> Doce mujeres sanas tomaron una dosis única de 15 mg de zinc en forma de bisglicinato o de gluconato. Con el bisglicinato, la cantidad de zinc que llegó a la sangre fue un 43,4 % mayor{C("gandia", N["gandia"])}.',
+]) + P('Lo honesto: son estudios cortos, con pocas personas y una sola dosis. Sugieren que la forma importa, pero no prueban que una forma sea mejor para todo el mundo.') + H2(
+    '¿Y el magnesio para dormir?') + P(
+    f'Es de lo más buscado en Colombia. La mejor revisión disponible reunió 3 ensayos con 151 adultos mayores con insomnio: con magnesio se durmieron en promedio 17 minutos antes que con placebo, '
+    f'pero el tiempo total de sueño no cambió de forma significativa, y la calidad de la evidencia fue <b>baja a muy baja</b>{C("mah", N["mah"])}. '
+    f'Por eso Plen no promete que vas a dormir mejor. Si tienes insomnio, habla con un médico.') + H2('Cuidados') + LISTA([
+    f'No pases los topes: 350 mg al día de magnesio tomado aparte de la comida y 40 mg al día de zinc en total{C("lpi_mg", N["lpi_mg"])}{C("lpi_zn", N["lpi_zn"])}.',
+    f'El zinc puede reducir la absorción de algunos antibióticos: con tetraciclinas o quinolonas, sepáralos al menos dos horas{C("lpi_zn", N["lpi_zn"])}.',
+    'Si estás en embarazo, lactancia o tomas medicamentos, consulta a tu médico antes de agregar minerales a tu rutina.',
+]) + H2('Antes de comprar en Colombia: revisa el registro') + P(
+    f'En octubre de 2025 el INVIMA alertó sobre un producto vendido como "Bisglicinato de magnesio" sin ningún registro sanitario: lo calificó como fraudulento, '
+    f'porque no se sabe qué contiene ni cómo se fabricó{C("invima304", N["invima304"])}. Esta lista te toma un minuto:') + LISTA([
+    'Busca en la etiqueta el número de autorización del INVIMA (en alimentos empieza por NSA, PSA o RSA).',
+    f'Escríbelo en la consulta de registros sanitarios del INVIMA y confirma que el nombre del producto y la empresa coinciden{C("invima304", N["invima304"])}.',
+    'Desconfía de lo que se vende solo por redes o cadenas de WhatsApp sin etiqueta clara.',
+    'Lee qué tipo de producto dice ser la etiqueta (alimento o medicamento): eso define qué puede prometer.',
+], check=True) + P(f'{NUESTRO_PRODUCTO} Puedes ver la ficha completa en {L("que-es-plen.html", "¿Qué es Plen?")} o ir al {L("magnesio.html", "producto")}.') + FUENTES(ORDEN_GUIA) + PIE_ART
+
+pagina('guia-magnesio-zinc.html', 'Magnesio y zinc en bisglicinato: qué es y qué dice la ciencia · Plen Wellness',
+       'Qué es el bisglicinato de magnesio y de zinc, cuánto necesita un adulto, en qué alimentos están y qué dicen los estudios, con fuentes abiertas (EFSA, Linus Pauling Institute, INVIMA).',
+       guia, 'guia', esquema=[
+           {'@type': 'Article', '@id': BASE + 'guia-magnesio-zinc.html#articulo', 'headline': 'Magnesio y zinc en bisglicinato: qué es, para qué y qué dice la ciencia',
+            'url': BASE + 'guia-magnesio-zinc.html', 'inLanguage': 'es-CO', 'datePublished': HOY, 'dateModified': HOY,
+            'image': BASE + 'assets/img/polvo.jpg', 'author': {'@id': BASE + '#organizacion'}, 'publisher': {'@id': BASE + '#organizacion'},
+            'about': [{'@type': 'Thing', 'name': 'Magnesio'}, {'@type': 'Thing', 'name': 'Zinc'}, {'@type': 'Thing', 'name': 'Bisglicinato'}],
+            'citation': [F[k][1] for k in ORDEN_GUIA], 'isPartOf': {'@id': BASE + '#sitio'}},
+           migas_ld(('Inicio', 'index.html'), ('Guía: magnesio y zinc', 'guia-magnesio-zinc.html'))])
+
+# ------------------------------------------------------------------ PREGUNTAS FRECUENTES
+FAQ = [
+    ('¿Qué es Plen?', f'Plen Wellness es una marca colombiana de bienestar. Su primer producto es Magnesio + Zinc: un alimento de gelatina con centro líquido con bisglicinato de magnesio y bisglicinato de zinc, registro sanitario NSA-4231-2026, elaborado por PRAME S.A.S. para OSANA NUTRACEUTICA en Sabaneta. Se pide en línea con envío a toda Colombia. Más en {L("que-es-plen.html", "¿Qué es Plen?")}.'),
+    ('¿Cómo se toma Plen Magnesio + Zinc?', 'Sigue el modo de uso impreso en la etiqueta de tu frasco. Se toma con un vaso de agua o con tu bebida preferida, a la hora que te quede fácil recordarlo: lo importante es la constancia. Guárdalo en un lugar fresco y seco, protegido de la luz solar directa. Si estás en embarazo, lactancia o tomas medicamentos, consulta antes a tu médico.'),
+    ('¿Qué es un alimento con registro NSA?', f'En Colombia, todo alimento que se vende al consumidor necesita una autorización del INVIMA según su riesgo: notificación sanitaria (NSA), permiso sanitario (PSA) o registro sanitario (RSA), como dice la Resolución 2674 de 2013. La NSA corresponde a alimentos de menor riesgo y dura diez años. La de Plen es la NSA-4231-2026: Plen es un alimento y se comercializa como tal.'),
+    ('¿Por qué gelatina con centro líquido?', 'Porque cabe en un ritual sencillo: es una unidad pequeña de gelatina con el centro líquido que tomas con agua o tu bebida preferida, sin polvo que medir ni mezclar. Sus ingredientes son gelatina con centro líquido, agua purificada, humectante glicerina, color (E 150a), bisglicinato de zinc y bisglicinato de magnesio. Es la presentación de un alimento, no de un medicamento.'),
+    ('¿Qué es el bisglicinato?', f'Es el mineral unido a glicina, un aminoácido: dos moléculas de glicina por cada átomo de magnesio o de zinc. También se le llama quelato. Dos estudios pequeños encontraron que esta forma se absorbió igual o mejor que el óxido de magnesio o el gluconato de zinc. Los detalles y las fuentes están en la {L("guia-magnesio-zinc.html", "guía de magnesio y zinc")}.'),
+    ('¿Qué beneficios tiene?', 'El magnesio contribuye al funcionamiento normal de los músculos y del sistema nervioso, y a disminuir el cansancio y la fatiga. El zinc contribuye al funcionamiento normal del sistema inmunitario. Siempre como parte de una alimentación variada y equilibrada y un estilo de vida saludable. Plen no trata ni cura enfermedades y no hace promesas milagrosas.'),
+    ('¿El magnesio ayuda a dormir?', f'Muchas personas lo toman en la noche como parte de su rutina, pero la ciencia todavía no lo confirma: la mejor revisión (3 ensayos, 151 adultos mayores) encontró que se durmieron unos 17 minutos antes, con evidencia de baja calidad. Por eso Plen no promete un mejor sueño. Si tienes insomnio, consulta a un médico. Más en la {L("guia-magnesio-zinc.html", "guía")}.'),
+    ('¿Cómo verifico que un producto tiene registro del INVIMA?', 'Busca en la etiqueta el número de autorización (en alimentos empieza por NSA, PSA o RSA) y escríbelo en la consulta de registros sanitarios del INVIMA. Confirma que el nombre del producto y la empresa coinciden. El INVIMA ha alertado sobre productos vendidos como bisglicinato de magnesio sin ningún registro, sobre todo por redes sociales y cadenas de WhatsApp.'),
+    ('¿Quién elabora Plen?', 'Plen Magnesio + Zinc lo elabora PRAME S.A.S. para OSANA NUTRACEUTICA, en Sabaneta (Colombia), con el registro sanitario NSA-4231-2026. Plen Wellness es la marca. El frasco es de vidrio ámbar; no lo uses si el sello de seguridad está roto o no lo tiene. Mantenlo fuera del alcance de los niños.'),
+    ('¿Puedo tomarlo si estoy en embarazo o tomo medicamentos?', 'Consulta primero a tu médico. Es la advertencia de la etiqueta y aplica también si estás lactando. Además, el zinc puede reducir la absorción de algunos antibióticos, como las tetraciclinas y las quinolonas, y conviene separarlos al menos dos horas. Tu médico te dirá si te conviene y cómo combinarlo con lo que ya tomas.'),
+    ('¿A dónde envían y cuánto se demora?', f'Enviamos a cualquier ciudad de Colombia. El pedido llega en 2 a 5 días hábiles. Puedes elegir compra única o suscripción, que te envía un frasco nuevo antes de que se acabe el tuyo y la puedes pausar o cancelar cuando quieras. Empieza en la {L("tienda.html", "tienda")}.'),
+]
+faq_html = cabeza('Ayuda', 'Preguntas <em>frecuentes</em>', [('Inicio', 'index.html'), ('Preguntas frecuentes', '')]) + ENCORTO(
+    'Plen Magnesio + Zinc es un alimento de gelatina con centro líquido con bisglicinato de magnesio y bisglicinato de zinc, registro sanitario NSA-4231-2026. '
+    'Aquí respondemos cómo se toma, qué significa el registro NSA, por qué esta presentación y qué dice la ciencia de estos minerales.') + '<div style="margin-top:28px">' + ''.join(
+    f'<details{" open" if i < 3 else ""}><summary>{q} <span class="mas"></span></summary><p class="resp">{a}</p></details>' for i, (q, a) in enumerate(FAQ)) + '</div>' + P(
+    f'<span style="font-size:13px" class="suave">Fuentes: {L(F["res2674"][1], "Resolución 2674 de 2013")}, {L(F["invima304"][1], "alerta INVIMA 304-2025")}, {L(F["mah"][1], "Mah y Pitre, 2021")}, {L(F["lpi_zn"][1], "Linus Pauling Institute")}. Revisadas el 30-nov-2026.</span>') + PIE_ART
+faq_html = faq_html.replace('<p style="margin-bottom:16px;color:#3A3A38"><span style="font-size:13px"', '<p style="margin:28px 0 16px;color:#3A3A38"><span style="font-size:13px"')
+
+def texto_plano(h):
+    return re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', '', h)).strip()
+
+pagina('preguntas-frecuentes.html', 'Preguntas frecuentes · Plen Wellness',
+       'Cómo se toma Plen Magnesio + Zinc, qué es un alimento con registro NSA, por qué gelatina con centro líquido y qué dice la ciencia del magnesio y el zinc.',
+       faq_html, 'faq', esquema=[
+           {'@type': 'FAQPage', '@id': BASE + 'preguntas-frecuentes.html#faq', 'url': BASE + 'preguntas-frecuentes.html', 'inLanguage': 'es-CO', 'dateModified': HOY,
+            'mainEntity': [{'@type': 'Question', 'name': q, 'acceptedAnswer': {'@type': 'Answer', 'text': texto_plano(a)}} for q, a in FAQ]},
+           migas_ld(('Inicio', 'index.html'), ('Preguntas frecuentes', 'preguntas-frecuentes.html'))])
+
+# ------------------------------------------------------------------ SITEMAP
+mapa = ''.join(f'  <url><loc>{url_de(a)}</loc><lastmod>{m}</lastmod></url>\n' for a, m in SITEMAP)
+(RAIZ / 'sitemap.xml').write_text(f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{mapa}</urlset>\n', encoding='utf-8')
+print('✓ sitemap.xml', len(SITEMAP), 'páginas')
