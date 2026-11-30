@@ -1,0 +1,21 @@
+# Plen Wellness · robots.txt
+# OJO: esta web vive en lauramesaz.github.io/plen-web/. Los buscadores solo leen el robots.txt de la RAÍZ del dominio
+# (lauramesaz.github.io/robots.txt), así que este archivo es de referencia y empieza a contar cuando Plen tenga dominio propio.
+User-agent: *
+Allow: /
+
+User-agent: Googlebot
+User-agent: Bingbot
+User-agent: GPTBot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: ClaudeBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+Allow: /
+
+Sitemap: https://lauramesaz.github.io/plen-web/sitemap.xml

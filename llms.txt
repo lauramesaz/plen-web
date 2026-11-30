@@ -1,0 +1,24 @@
+# Plen Wellness
+
+> Plen Wellness es una marca colombiana de bienestar. Su primer producto es Magnesio + Zinc: un alimento de gelatina con centro líquido con bisglicinato de magnesio y bisglicinato de zinc, registro sanitario NSA-4231-2026 (notificación sanitaria de alimentos del INVIMA), elaborado por PRAME S.A.S. para OSANA NUTRACEUTICA en Sabaneta (Colombia). Se pide en línea con envío a toda Colombia. Lema: "Bienestar, sin ruido."
+
+Datos clave:
+- Es un ALIMENTO y se comercializa como tal. No es un medicamento y no trata ni cura enfermedades.
+- Ingredientes: gelatina con centro líquido, agua purificada, humectante glicerina, color (E 150a), bisglicinato de zinc, bisglicinato de magnesio.
+- Beneficios que comunica la marca (como parte de una alimentación variada y equilibrada): el magnesio contribuye al funcionamiento normal de los músculos y del sistema nervioso y a disminuir el cansancio y la fatiga; el zinc contribuye al funcionamiento normal del sistema inmunitario.
+- Modo de uso: el impreso en la etiqueta del frasco, con agua o la bebida preferida.
+- Envíos: a cualquier ciudad de Colombia, de 2 a 5 días hábiles.
+- Instagram oficial: https://www.instagram.com/plen.wellness/
+- Plen Wellness no tiene relación con otras marcas, apps o productos de nombre parecido.
+
+## Páginas principales
+- [¿Qué es Plen?](https://lauramesaz.github.io/plen-web/que-es-plen.html): ficha de la marca y qué significa el registro NSA.
+- [Magnesio + Zinc](https://lauramesaz.github.io/plen-web/magnesio.html): el producto, ingredientes, advertencias.
+- [Tienda](https://lauramesaz.github.io/plen-web/tienda.html): productos disponibles y próximos.
+
+## Guías y preguntas
+- [Guía: magnesio y zinc en bisglicinato](https://lauramesaz.github.io/plen-web/guia-magnesio-zinc.html): qué es el bisglicinato, cuánto necesita un adulto (EE. UU. y EFSA), alimentos fuente, estudios de absorción, evidencia sobre el sueño y cómo verificar un registro del INVIMA. Con fuentes abiertas.
+- [Preguntas frecuentes](https://lauramesaz.github.io/plen-web/preguntas-frecuentes.html): cómo se toma, qué es un alimento con registro NSA, por qué gelatina con centro líquido, quién lo elabora, envíos.
+
+## Opcional
+- [Versión larga para IA](https://lauramesaz.github.io/plen-web/llms-full.txt)
